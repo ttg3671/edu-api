@@ -4,6 +4,7 @@ import app from './app.js';
 import db from './config/db.js';
 import logger from './libs/logger.js';
 import './workers/webhookWorker.js';
+import './workers/emailWorker.js';
 import {
   PORT,
   BASE_URL,

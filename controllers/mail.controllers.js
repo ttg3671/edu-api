@@ -1,9 +1,7 @@
-import { Resend } from 'resend';
 import { 
-  MAILENV, 
-  RESEND_FROM_EMAIL, 
   BASE_URL, 
-  SHORT_TOKEN_SECRET 
+  SHORT_TOKEN_SECRET,
+  SMTP_FROM
 } from "../config/env.js";
 import logger from "../libs/logger.js";
 import dbConnectionPromise from "../config/db.js";
@@ -21,17 +19,18 @@ import {
   createError 
 } from "../utils/validationHelper.js";
 import { clearCache } from "../utils/cache.js";
-
-const resend = new Resend(MAILENV);
+import { sendEmail as sendSmtpEmail } from "../services/service.js";
+import { enqueueEmail } from "../libs/queue.js";
 
 /**
- * Format sender address to satisfy Resend's strict RFC 5322 format:
+ * Format sender address for SMTP delivery:
  * 'email@example.com' or 'Name <email@example.com>'
  * @param {string} rawSender 
  * @returns {string}
  */
 export const formatSenderEmail = (rawSender) => {
-  const defaultSender = 'Edu Garcia Movimiento <noreply@mail.edumovimiento.com>';
+  const defaultSenderEmail = SMTP_USER || 'info@edumovimiento.com';
+  const defaultSender = `Edu Garcia Movimiento <${defaultSenderEmail}>`;
   if (!rawSender || typeof rawSender !== 'string' || !rawSender.trim()) {
     return defaultSender;
   }
@@ -57,43 +56,32 @@ export const formatSenderEmail = (rawSender) => {
 };
 
 /**
- * Generic email dispatcher using Resend
+ * Generic email dispatcher using BullMQ queue and Nodemailer SMTP
  * @param {Object} options
  * @param {string} options.to - Recipient email address
  * @param {string} options.subject - Email subject line
  * @param {string} options.html - HTML body content
  * @param {string} [options.text] - Plain text fallback
  * @param {string} [options.from] - Sender email address
- * @returns {Promise<{success: boolean, data?: Object, error?: string}>}
+ * @param {boolean} [options.queue=true] - Whether to send via background email worker queue
+ * @returns {Promise<{isSuccess: boolean, data?: Object, error?: string}>}
  */
-export const sendEmail = async ({ to, subject, html, text, from }) => {
-  if (!resend) {
-    logger.warn('Resend client is not initialized (missing MAILENV / RESEND_API_KEY)');
-    return { success: false, error: 'Resend API key missing' };
-  }
+export const sendEmail = async ({ to, subject, html, text, from, queue = true }) => {
+  const sender = from ? formatSenderEmail(from) : undefined;
 
-  const sender = formatSenderEmail(from || RESEND_FROM_EMAIL);
-
-  try {
-    const { data, error } = await resend.emails.send({
-      from: sender,
-      to,
-      subject,
-      html,
-      text: text || html.replace(/<[^>]*>?/gm, '')
-    });
-
-    if (error) {
-      logger.error('Resend email delivery failed', { error: error.message || error });
-      return { isSuccess: false, error: error.message || error };
+  // 1. Send via BullMQ background email queue if enabled
+  if (queue) {
+    try {
+      const job = await enqueueEmail({ to, subject, html, text, from: sender });
+      logger.info(`Email successfully enqueued for ${to} [Job ID: ${job.id}]`);
+      return { isSuccess: true, data: { jobId: job.id } };
+    } catch (queueErr) {
+      logger.warn(`Failed to enqueue email for ${to} (${queueErr.message}). Falling back to direct SMTP send.`);
     }
-
-    logger.info(`Email sent successfully...`);
-    return { isSuccess: true, data };
-  } catch (err) {
-    logger.error('Error sending email via Resend', { error: err.message });
-    return { isSuccess: false, error: err.message };
   }
+
+  // 2. Direct SMTP send via Nodemailer
+  return await sendSmtpEmail({ to, subject, html, text, from: sender });
 };
 
 

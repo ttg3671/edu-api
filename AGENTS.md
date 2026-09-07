@@ -5,10 +5,10 @@ Welcome to `edu-api`, a Node.js (ES Modules, Node >= 22) REST API for educationa
 ## Project Quick Reference
 
 - **Entry Point (Web Server)**: [index.js](file:///home/runner/work/github_automation/github_automation/workspace_target/index.js) -> [app.js](file:///home/runner/work/github_automation/github_automation/workspace_target/app.js)
-- **Entry Point (Worker)**: [workers/webhookWorker.js](file:///home/runner/work/github_automation/github_automation/workspace_target/workers/webhookWorker.js)
-- **Environment Config**: Loaded from `.env.${NODE_ENV || 'production'}.local` in [config/env.js](file:///home/runner/work/github_automation/github_automation/workspace_target/config/env.js)
-- **Database**: MySQL (`mysql2/promise` pool in [config/db.js](file:///home/runner/work/github_automation/github_automation/workspace_target/config/db.js))
-- **Cache & Queue**: Redis (`ioredis` in [config/redis.js](file:///home/runner/work/github_automation/github_automation/workspace_target/config/redis.js)) & BullMQ (`libs/queue.js`)
+- **Entry Point (Workers)**: [workers/webhookWorker.js](file:///E:/Andrei%20Neagoie/edu-api/workers/webhookWorker.js) (Stripe webhooks), [workers/emailWorker.js](file:///E:/Andrei%20Neagoie/edu-api/workers/emailWorker.js) (SMTP email tasks)
+- **Environment Config**: Loaded from `.env.${NODE_ENV || 'production'}.local` in [config/env.js](file:///E:/Andrei%20Neagoie/edu-api/config/env.js)
+- **Database**: MySQL (`mysql2/promise` pool in [config/db.js](file:///E:/Andrei%20Neagoie/edu-api/config/db.js))
+- **Cache & Queue**: Redis (`ioredis` in [config/redis.js](file:///E:/Andrei%20Neagoie/edu-api/config/redis.js)) & BullMQ queues (`webhookQueue`, `emailQueue` in [libs/queue.js](file:///E:/Andrei%20Neagoie/edu-api/libs/queue.js))
 - **Realtime Push**: Socket.IO with Redis PubSub in [config/socket.js](file:///home/runner/work/github_automation/github_automation/workspace_target/config/socket.js)
 - **Primary Skill**: Activate `.agents/skills/edu-api-guide/SKILL.md` for in-depth architecture, data schemas, API blueprints, and workflow guides.
 
