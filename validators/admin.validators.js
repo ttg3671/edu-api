@@ -194,7 +194,8 @@ export const eduModuleValidators = {
     body('thumbnail_url').trim().notEmpty().withMessage("Thumbnail URL is required"),
     body('is_active').optional().isBoolean().toBoolean(),
     body('is_free').optional().isBoolean().toBoolean(),
-    body('categories').optional().isArray().withMessage('Categories must be an array of IDs')
+    body('categories').optional().isArray().withMessage('Categories must be an array of IDs'),
+    body('categories.*').optional().isInt({ gt: 0 }).withMessage('Each Category ID must be a positive integer')
   ],
   update: [
     param('id').isInt({ gt: 0 }).withMessage('Valid module ID required'),
@@ -203,7 +204,8 @@ export const eduModuleValidators = {
     body('thumbnail_url').trim().notEmpty().withMessage("Thumbnail URL is required"),
     body('is_active').optional().isBoolean().toBoolean(),
     body('is_free').optional().isBoolean().toBoolean(),
-    body('categories').optional().isArray().withMessage('Categories must be an array of IDs')
+    body('categories').optional().isArray().withMessage('Categories must be an array of IDs'),
+    body('categories.*').optional().isInt({ gt: 0 }).withMessage('Each Category ID must be a positive integer')
   ],
   delete: [
     param('id').isInt({ gt: 0 }).withMessage('Valid module ID required')

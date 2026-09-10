@@ -36,7 +36,7 @@ export const clearCache = async (pattern) => {
         count += keys.length;
       }
     }
-    if (count > 0) logger.info(`Invalidated ${count} cache keys for pattern: ${pattern}`);
+    if (count > 0) logger.info(`[Cache] Invalidated ${count} key(s) matching pattern: ${pattern}`);
   } catch (error) {
     logger.error("Cache Invalidation Error:", error);
   }

@@ -755,10 +755,10 @@ export const collection_modules_post = asyncHandler(async (req, res) => {
 
   // Get current max position for this collection
   const [[maxRow]] = await db.query(
-    "SELECT MAX(position) as maxPos FROM collection_modules",
+    "SELECT MAX(position) as maxPos FROM collection_modules WHERE collection_id = ?",
     [collection_id]
   );
-  let currentPos = maxRow?.maxPos || 0;
+  let currentPos = Number(maxRow?.maxPos || 0);
 
   // Prepare values for batch insert
   const values = module_ids.map(moduleId => {
@@ -1137,13 +1137,12 @@ export const modules_filter = asyncHandler(async (req, res) => {
 });
 
 export const modules_post = asyncHandler(async (req, res) => {
+  handleValidationErrors(req);
+
   const db = await dbConnectionPromise;
+  const { title, description, thumbnail_url, is_active = true, is_free = false, categories = [] } = req.body;
 
   const moduleId = await withTransaction(db, async (connection) => {
-    handleValidationErrors(req);
-
-    const { title, description, thumbnail_url, is_active = true, is_free = false, categories = [] } = req.body;
-
     const [[existingModule]] = await connection.query(
       "SELECT id FROM modules WHERE title = ? LIMIT 1",
       [title]
@@ -1179,14 +1178,18 @@ export const modules_post = asyncHandler(async (req, res) => {
       );
     }
 
-    // Invalidate caches
-    await clearCache("cache:/api/v1/users/home*");
-    await clearCache("cache:/api/v1/users/search*");
-    await clearCache("cache:/api/v1/users/nav-pill*");
-    await clearCache("cache:/api/v1/users/section*");
-
     return id;
   });
+
+  // Invalidate caches AFTER transaction commit to eliminate race conditions
+  await Promise.all([
+    clearCache("cache:/api/v1/users/home*"),
+    clearCache("cache:/api/v1/users/search*"),
+    clearCache("cache:/api/v1/users/nav-pill*"),
+    clearCache("cache:/api/v1/users/section*"),
+    clearCache(`cache:/api/v1/users/modules/${moduleId}*`),
+    clearCache(`cache:/api/v1/users/modules-lessons/${moduleId}*`)
+  ]);
 
   return res.status(200).json({
     isSuccess: true,
@@ -1221,14 +1224,13 @@ export const modules_edit = asyncHandler(async (req, res) => {
 });
 
 export const modules_update = asyncHandler(async (req, res) => {
+  handleValidationErrors(req);
+
   const db = await dbConnectionPromise;
+  const id = parseInt(req.params.id);
+  const { title, description, thumbnail_url, is_active, is_free, categories = [] } = req.body;
 
   await withTransaction(db, async (connection) => {
-    handleValidationErrors(req);
-
-    const id = parseInt(req.params.id);
-    const { title, description, thumbnail_url, is_active, is_free, categories = [] } = req.body;
-
     const [[exists]] = await connection.query(
       "SELECT 1 FROM modules WHERE id = ? LIMIT 1",
       [id]
@@ -1272,14 +1274,17 @@ export const modules_update = asyncHandler(async (req, res) => {
         [values]
       );
     }
-
-    // Invalidate caches
-    await clearCache("cache:/api/v1/users/home*");
-    await clearCache(`cache:/api/v1/users/modules-lessons/${id}*`);
-    await clearCache("cache:/api/v1/users/search*");
-    await clearCache("cache:/api/v1/users/nav-pill*");
-    await clearCache("cache:/api/v1/users/section*");
   });
+
+  // Invalidate caches AFTER transaction commit to eliminate race conditions
+  await Promise.all([
+    clearCache("cache:/api/v1/users/home*"),
+    clearCache(`cache:/api/v1/users/modules/${id}*`),
+    clearCache(`cache:/api/v1/users/modules-lessons/${id}*`),
+    clearCache("cache:/api/v1/users/search*"),
+    clearCache("cache:/api/v1/users/nav-pill*"),
+    clearCache("cache:/api/v1/users/section*")
+  ]);
 
   return res.status(200).json({
     isSuccess: true,
@@ -1386,13 +1391,12 @@ export const syllabus_get_lessons = asyncHandler(async (req, res) => {
 });
 
 export const modules_delete = asyncHandler(async (req, res) => {
+  handleValidationErrors(req);
+
+  const { id } = req.params;
   const db = await dbConnectionPromise;
 
   await withTransaction(db, async (connection) => {
-    handleValidationErrors(req);
-
-    const { id } = req.params;
-
     const [[exists]] = await connection.query(
       "SELECT 1 FROM `modules` WHERE id = ? LIMIT 1",
       [id]
@@ -1402,15 +1406,20 @@ export const modules_delete = asyncHandler(async (req, res) => {
       throw createError("Module not found...", 404);
     }
 
+    await connection.query("DELETE FROM collection_modules WHERE module_id = ?", [id]);
+    await connection.query("DELETE FROM module_category_mapping WHERE module_id = ?", [id]);
     await connection.query("DELETE FROM `modules` WHERE id = ?", [id]);
-
-    // Invalidate caches
-    await clearCache("cache:/api/v1/users/home*");
-    await clearCache(`cache:/api/v1/users/modules-lessons/${id}*`);
-    await clearCache("cache:/api/v1/users/search*");
-    await clearCache("cache:/api/v1/users/nav-pill*");
-    await clearCache("cache:/api/v1/users/section*");
   });
+
+  // Invalidate caches AFTER transaction commit to eliminate race conditions
+  await Promise.all([
+    clearCache("cache:/api/v1/users/home*"),
+    clearCache(`cache:/api/v1/users/modules/${id}*`),
+    clearCache(`cache:/api/v1/users/modules-lessons/${id}*`),
+    clearCache("cache:/api/v1/users/search*"),
+    clearCache("cache:/api/v1/users/nav-pill*"),
+    clearCache("cache:/api/v1/users/section*")
+  ]);
 
   return res.status(200).json({
     isSuccess: true,
