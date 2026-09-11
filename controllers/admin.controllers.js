@@ -2013,38 +2013,64 @@ export const getUsers = asyncHandler(async (req, res) => {
 
   if (cursor) {
     dataQuery = `
-      SELECT u.id, u.email, up.name, up.avatar_url, us.status AS subscription_status
+      SELECT
+        u.id,
+        u.email,
+        (
+          SELECT us.status AS subscription_status
+          FROM user_subscriptions AS us
+          WHERE us.user_id = u.id
+          ORDER BY us.updated_at DESC, us.id DESC
+          LIMIT 1
+        ) AS subscription_status
       FROM users AS u
-      LEFT JOIN user_profiles AS up ON u.id = up.user_id
-      LEFT JOIN user_subscriptions AS us ON u.id = us.user_id
       WHERE u.id < ?
       ORDER BY u.id DESC
       LIMIT ?
     `;
+
     queryParams = [cursor, limit + 1];
   } else {
     dataQuery = `
-      SELECT u.id, u.email, up.name, up.avatar_url, us.status AS subscription_status
+      SELECT
+        u.id,
+        u.email,
+        (
+          SELECT us.status AS subscription_status
+          FROM user_subscriptions AS us
+          WHERE us.user_id = u.id
+          ORDER BY us.updated_at DESC, us.id DESC
+          LIMIT 1
+        ) AS subscription_status
       FROM users AS u
-      LEFT JOIN user_profiles AS up ON u.id = up.user_id
-      LEFT JOIN user_subscriptions AS us ON u.id = us.user_id
       ORDER BY u.id DESC
       LIMIT ?
     `;
+
     queryParams = [limit + 1];
   }
 
   const [data] = await db.query(dataQuery, queryParams);
 
+  // console.log(data);
+
   if (data.length === 0) {
-    return sendCursorPaginatedResponse(res, [], { nextCursor: null, hasMore: false });
+    return sendCursorPaginatedResponse(res, [], {
+      nextCursor: null,
+      hasMore: false,
+    });
   }
 
   const hasMore = data.length > limit;
   const users = hasMore ? data.slice(0, limit) : data;
-  const nextCursor = hasMore ? users[users.length - 1].id : null;
+  const nextCursor = hasMore
+    ? users[users.length - 1].id
+    : null;
 
-  return sendCursorPaginatedResponse(res, users, { nextCursor, hasMore });
+  return sendCursorPaginatedResponse(res, users, {
+    nextCursor,
+    hasMore,
+  });
 });
 
 
