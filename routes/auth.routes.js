@@ -13,7 +13,42 @@ import { registerValidator, loginValidator, otpValidator } from '../validators/a
 import { emailVerificationValidator } from '../validators/verify.validators.js';
 import verifyEmailMiddleware from "../middleware/verifyEmail.middleware.js";
 
+import { createEmailRateLimiter } from "../middleware/emailRateLimiter.middleware.js";
+
 const authRouter = Router();
+
+// Rate limiters for email-triggering endpoints
+const otpRateLimiter = createEmailRateLimiter({
+	action: 'otp',
+	cooldownSeconds: 60,
+	emailLimit: 5,
+	emailWindowSeconds: 3600,
+	ipLimit: 10,
+	ipWindowSeconds: 900,
+	checkCaptcha: true,
+	validateEmailDomain: true
+});
+
+const verificationEmailRateLimiter = createEmailRateLimiter({
+	action: 'verification',
+	cooldownSeconds: 60,
+	emailLimit: 5,
+	emailWindowSeconds: 3600,
+	ipLimit: 10,
+	ipWindowSeconds: 900,
+	checkCaptcha: true,
+	validateEmailDomain: true
+});
+
+const signUpRateLimiter = createEmailRateLimiter({
+	action: 'signup',
+	cooldownSeconds: 0,
+	emailLimit: 0,
+	ipLimit: 15,
+	ipWindowSeconds: 900,
+	checkCaptcha: true,
+	validateEmailDomain: true
+});
 
 authRouter.post(
 	"/sign-in", 
@@ -23,18 +58,21 @@ authRouter.post(
 
 authRouter.post(
 	"/sign-up",
+	signUpRateLimiter,
 	registerValidator.create,
 	signUp
 );
 
 authRouter.post(
 	"/send", 
+	otpRateLimiter,
 	otpValidator.sendOTP,
 	sendOTP
 );
 
 authRouter.post(
 	"/send-verification-email", 
+	verificationEmailRateLimiter,
 	emailVerificationValidator.sendVerification, 
 	sendVerificationEmailController
 );

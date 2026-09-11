@@ -282,10 +282,12 @@ const syncAuthBackend = async (req, res, emailInput, rawFingerprint, password, i
       });
     }
 
-    // Send welcome email after sign-in / registration
-    sendWelcomeEmail(email, result.user?.profile_name).catch((err) => {
-      logger.error("Welcome email delivery failed", { email, error: err.message });
-    });
+    // ONLY send welcome email during registration (signUp), NEVER during login (signIn)
+    if (isRegistration) {
+      sendWelcomeEmail(email, result.user?.profile_name).catch((err) => {
+        logger.error("Welcome email delivery failed on registration", { email, error: err.message });
+      });
+    }
 
     // Send email verification link on new registration (10-minute expiry)
     // if (isRegistration && result.userId) {

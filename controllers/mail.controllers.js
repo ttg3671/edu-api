@@ -1,10 +1,14 @@
 import { 
   BASE_URL, 
   SHORT_TOKEN_SECRET,
-  SMTP_FROM
+  SMTP_FROM,
+  SMTP_USER
 } from "../config/env.js";
 import logger from "../libs/logger.js";
 import dbConnectionPromise from "../config/db.js";
+import redisClient from "../config/redis.js";
+import { maskEmail } from "../services/emailSecurity.service.js";
+import { hashEmail } from "../services/abuseDetection.service.js";
 import { 
   verifyToken, 
   generateSpecificToken, 
@@ -66,17 +70,20 @@ export const formatSenderEmail = (rawSender) => {
  * @param {boolean} [options.queue=true] - Whether to send via background email worker queue
  * @returns {Promise<{isSuccess: boolean, data?: Object, error?: string}>}
  */
-export const sendEmail = async ({ to, subject, html, text, from, queue = true }) => {
+export const sendEmail = async ({ to, subject, html, text, from, queue = true, action = 'general' }) => {
   const sender = from ? formatSenderEmail(from) : undefined;
 
   // 1. Send via BullMQ background email queue if enabled
   if (queue) {
     try {
-      const job = await enqueueEmail({ to, subject, html, text, from: sender });
-      logger.info(`Email successfully enqueued for ${to} [Job ID: ${job.id}]`);
+      const job = await enqueueEmail(
+        { to, subject, html, text, from: sender },
+        { action }
+      );
+      logger.info(`Email successfully enqueued for ${maskEmail(to)} [Job ID: ${job.id}, Action: ${action}]`);
       return { isSuccess: true, data: { jobId: job.id } };
     } catch (queueErr) {
-      logger.warn(`Failed to enqueue email for ${to} (${queueErr.message}). Falling back to direct SMTP send.`);
+      logger.warn(`Failed to enqueue email for ${maskEmail(to)} (${queueErr.message}). Falling back to direct SMTP send.`);
     }
   }
 
@@ -139,17 +146,35 @@ export const sendOtpEmail = async (email, otp) => {
     to: email,
     subject,
     html,
-    text
+    text,
+    action: 'otp'
   });
 };
 
 /**
- * Send welcome email after sign-in / registration
+ * Send welcome email after registration only (with a 24-hour cooldown)
  * @param {string} email - Recipient email address
  * @param {string} [name='Miembro'] - User's name
  * @returns {Promise<Object>}
  */
 export const sendWelcomeEmail = async (email, name = 'Miembro') => {
+  if (!email) return { isSuccess: false, error: 'Email required' };
+
+  // 24-hour cooldown per email address to prevent duplicate welcome emails
+  const emailH = hashEmail(email);
+  const welcomeKey = `cooldown:email:welcome:${emailH}`;
+
+  try {
+    const alreadySent = await redisClient.get(welcomeKey);
+    if (alreadySent) {
+      logger.info(`[WELCOME_EMAIL_COOLDOWN] Welcome email already sent to ${maskEmail(email)} recently. Skipping duplicate.`);
+      return { isSuccess: true, skipped: true };
+    }
+    await redisClient.setex(welcomeKey, 86400, '1');
+  } catch (err) {
+    logger.error('Error checking welcome email cooldown:', err);
+  }
+
   const displayName = name || 'Miembro';
   const subject = `¡Bienvenido a Edu Garcia Movimiento!`;
 
@@ -198,7 +223,8 @@ export const sendWelcomeEmail = async (email, name = 'Miembro') => {
     to: email,
     subject,
     html,
-    text
+    text,
+    action: 'welcome'
   });
 };
 
@@ -264,7 +290,8 @@ export const sendVerificationEmail = async (email, token, device, name = 'Miembr
     to: email,
     subject,
     html,
-    text
+    text,
+    action: 'verification'
   });
 };
 
@@ -366,7 +393,8 @@ export const sendAccessStepsEmail = async (emailOrOptions, link, name = 'Miembro
     to: email,
     subject,
     html,
-    text
+    text,
+    action: 'access_steps'
   });
 };
 

@@ -48,7 +48,7 @@ if (SMTP_HOST && SMTP_USER) {
  */
 export const sendEmail = async ({ to, subject, html, text, from }) => {
   try {
-    const defaultSenderEmail = SMTP_USER ? (SMTP_USER.includes('@') ? SMTP_USER : `noreply@${SMTP_USER}`) : 'noreply@mail.edumovimiento.com';
+    const defaultSenderEmail = SMTP_USER ? (SMTP_USER.includes('@') ? SMTP_USER : `info@${SMTP_USER}`) : 'info@edumovimiento.com';
     const sender = from || SMTP_FROM || `Edu Garcia Movimiento <${defaultSenderEmail}>`;
 
     const info = await transporter.sendMail({

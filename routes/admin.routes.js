@@ -82,6 +82,8 @@ import {
 import authMiddleware from "../middleware/auth.middleware.js";
 import authorizeRoles from "../middleware/role.middleware.js";
 import { UserRole } from "../utils/enums.js";
+import { asyncHandler, sendSuccess } from "../utils/paginationHelper.js";
+import { getDeliveryStats } from "../services/emailSecurity.service.js";
 
 
 const adminRouter = Router();
@@ -174,6 +176,12 @@ adminRouter.get("/plans", planValidators.all, getPlans);
 adminRouter.post("/plans", planValidators.add, addPlan);
 adminRouter.put("/plans/:id", planValidators.update, updatePlan);
 adminRouter.delete("/plans/:id", planValidators.delete, deletePlan);
+
+// ------------ EMAIL DELIVERY MONITORING ------------
+adminRouter.get("/email-stats", asyncHandler(async (req, res) => {
+  const stats = await getDeliveryStats();
+  return sendSuccess(res, stats, "Email delivery statistics retrieved successfully.");
+}));
 
 export default adminRouter;
 
